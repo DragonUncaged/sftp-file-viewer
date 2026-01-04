@@ -32,6 +32,12 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
+
+# private keys — never commit these
+*.key
+id_rsa
+id_ed25519
 
 # vercel
 .vercel
