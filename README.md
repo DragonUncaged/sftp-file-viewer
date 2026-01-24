@@ -1,36 +1,157 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# SFTP File Viewer
 
-## Getting Started
+A small web app for browsing, previewing, and downloading files on a remote SFTP
+server. Built with Next.js (App Router) and the
+[Astryx](https://github.com/facebook/astryx) design system, and deployable to
+Vercel as-is.
 
-First, run the development server:
+Browsers cannot speak SFTP directly, so the app pairs a thin API layer that holds
+the SFTP connection with a UI that renders the results.
+
+## Features
+
+- Connect with a password or a private key (ed25519 recommended)
+- Browse directories with breadcrumb navigation, a parent button, and refresh
+- Directories sort first, then alphabetically
+- Inline previews for text (syntax-highlighted), images, and PDFs
+- Download any file
+- Credentials are encrypted into an httpOnly session cookie, never held server-side
+
+The app is **read-only**. Upload, rename, and delete are not implemented.
+
+## Requirements
+
+- Node.js 20 or newer
+- An SFTP server to connect to
+
+## Getting started
+
+```bash
+npm install
+cp .env.example .env.local
+```
+
+Generate a session secret and put it in `.env.local`:
+
+```bash
+openssl rand -hex 32
+```
+
+Then run the dev server:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000 and fill in your connection details.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+`SFTP_SESSION_SECRET` encrypts the credentials stored in the session cookie. It
+is **required in production** — the app throws on startup without it rather than
+falling back to a weak key. In development, an ephemeral key is generated per
+server start, which means sessions drop whenever the dev server restarts.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### Trying it without a server of your own
 
-## Learn More
+[Rebex](https://test.rebex.net/) hosts a public read-only SFTP server for
+testing. Connect to host `test.rebex.net`, port `22`, username `demo`, password
+`password`.
 
-To learn more about Next.js, take a look at the following resources:
+## Deploying to Vercel
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+1. Push this repo to GitHub and import it in Vercel.
+2. Add `SFTP_SESSION_SECRET` as an environment variable.
+3. Deploy.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+No other configuration is needed. The SFTP routes declare the Node.js runtime
+(not Edge), which is required for `ssh2` to open TCP sockets, and `ssh2` is
+listed in `serverExternalPackages` so its optional native bindings are not
+bundled.
 
-## Deploy on Vercel
+## Security
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+**Put this behind authentication before exposing it publicly.**
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+`POST /api/sftp/connect` opens a TCP connection to whatever `host` and `port`
+the caller supplies — that is what an SFTP client does, but on an open URL it
+also makes the deployment a proxy that anyone can point at arbitrary hosts,
+including machines on your internal network (an SSRF risk). The app itself has
+no login, so on a public deployment anyone who can reach it can drive it. Gate
+it with your own auth (Vercel password protection, an access proxy, or a
+middleware check) unless it is running locally or on a private network.
+
+Other measures already in place:
+
+- Credentials are encrypted with AES-256-GCM into an httpOnly, SameSite=Strict
+  cookie (`Secure` in production), never stored server-side. `SFTP_SESSION_SECRET`
+  is the encryption key and is required in production.
+- File responses send `X-Content-Type-Options: nosniff`, and active content
+  types (SVG, HTML, XML) are always sent as downloads so an untrusted file
+  cannot execute script in the app's origin.
+- Requested paths are normalized before use; the remote server still enforces
+  its own access control.
+
+## How it works
+
+| Route | Purpose |
+| --- | --- |
+| `POST /api/sftp/connect` | Validates credentials by listing the start directory, then seals them into an httpOnly cookie |
+| `GET /api/sftp/list` | Lists a directory |
+| `GET /api/sftp/file` | Streams a file inline, or as an attachment with `?download=1` |
+| `POST /api/sftp/disconnect` | Clears the session cookie |
+
+Serverless functions are stateless, so connections cannot be pooled between
+requests. Every request opens an SFTP connection, does its work, and closes it —
+a fresh handshake each time, in exchange for working on Vercel without a
+long-lived server. Credentials travel in an AES-256-GCM encrypted cookie rather
+than living in server memory.
+
+### Project layout
+
+```
+app/
+  api/sftp/       Connect, list, file, and disconnect routes
+  layout.tsx      Astryx CSS imports and theme provider
+  page.tsx        Connect form vs. browser, and the fetch orchestration
+components/
+  ConnectForm     Host, credentials, and start directory
+  FileBrowser     Toolbar, breadcrumbs, directory list, detail panel
+  FilePreview     Text, image, and PDF rendering plus download actions
+lib/
+  session.ts      Seals and unseals credentials with AES-256-GCM
+  sftp.ts         Connection helper, directory listing, path normalization
+  files.ts        Extension, size, and date formatting helpers
+```
+
+### Known limits
+
+- **25MB per file.** A serverless function buffers the whole file in memory, so
+  larger files are refused for both preview and download. Streaming the response
+  would lift this.
+- **512KB text previews.** Larger text files must be downloaded to read.
+- **~4KB of credentials.** They have to fit in a cookie, so large RSA keys are
+  rejected. Use an ed25519 key.
+- **Symlinks are listed but not resolved.** They show with a link icon and are
+  fetched as-is.
+
+## Development
+
+```bash
+npm run dev        # start the dev server
+npm run build      # production build
+npm run lint       # eslint
+npm run typecheck  # tsc --noEmit
+```
+
+The UI is built with Astryx components rather than hand-written CSS.
+Layout comes from `VStack`/`HStack`/`Section` instead of `<div>`,
+and spacing and color use design tokens rather than raw values. To look up
+a component's props:
+
+```bash
+npx astryx component Button
+npx astryx search "breadcrumbs"
+```
+
+## License
+
+MIT — see [LICENSE](LICENSE).
