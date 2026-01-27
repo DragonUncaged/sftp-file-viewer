@@ -7,8 +7,6 @@ import {
   withSftp,
 } from '@/lib/sftp';
 
-export const runtime = 'nodejs';
-
 /** Guards against buffering a huge file into a serverless function's memory. */
 const MAX_BYTES = 25 * 1024 * 1024;
 

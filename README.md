@@ -62,10 +62,9 @@ testing. Connect to host `test.rebex.net`, port `22`, username `demo`, password
 2. Add `SFTP_SESSION_SECRET` as an environment variable.
 3. Deploy.
 
-No other configuration is needed. The SFTP routes declare the Node.js runtime
-(not Edge), which is required for `ssh2` to open TCP sockets, and `ssh2` is
-listed in `serverExternalPackages` so its optional native bindings are not
-bundled.
+No other configuration is needed. The SFTP routes run on the default Node.js
+runtime, which `ssh2` needs to open TCP sockets, and `ssh2` is listed in
+`serverExternalPackages` so its optional native bindings are not bundled.
 
 ## Security
 

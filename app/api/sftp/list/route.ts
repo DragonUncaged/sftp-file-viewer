@@ -6,8 +6,6 @@ import {
   toMessage,
 } from '@/lib/sftp';
 
-export const runtime = 'nodejs';
-
 export async function GET(request: Request) {
   const creds = await readSession();
   if (!creds) {

@@ -33,15 +33,7 @@ export async function withSftp<T>(
 ): Promise<T> {
   const client = new SftpClient();
   try {
-    await client.connect({
-      host: creds.host,
-      port: creds.port,
-      username: creds.username,
-      ...(creds.password ? {password: creds.password} : {}),
-      ...(creds.privateKey ? {privateKey: creds.privateKey} : {}),
-      ...(creds.passphrase ? {passphrase: creds.passphrase} : {}),
-      readyTimeout: 15000,
-    });
+    await client.connect({...creds, readyTimeout: 15000});
     return await fn(client);
   } finally {
     await client.end().catch(() => {});

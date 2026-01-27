@@ -2,8 +2,6 @@ import {NextResponse} from 'next/server';
 import {SESSION_COOKIE, seal, type SftpCredentials} from '@/lib/session';
 import {listDirectory, normalizeRemotePath, toMessage} from '@/lib/sftp';
 
-export const runtime = 'nodejs';
-
 export async function POST(request: Request) {
   let body: Record<string, unknown>;
   try {
@@ -53,7 +51,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const startPath = normalizeRemotePath(String(body.path ?? '.') || '.');
+  const startPath = normalizeRemotePath(String(body.path ?? ''));
 
   try {
     // Listing the start directory doubles as the credential check.
