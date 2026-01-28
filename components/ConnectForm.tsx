@@ -74,12 +74,7 @@ export function ConnectForm({
   };
 
   return (
-    <VStack
-      style={page}
-      padding={6}
-      gap={4}
-      hAlign="center"
-      vAlign="center">
+    <VStack style={page} padding={6} hAlign="center" vAlign="center">
       <Card maxWidth={520} padding={6}>
         <form
           onSubmit={event => {

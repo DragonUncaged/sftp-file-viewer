@@ -4,16 +4,12 @@ import {useCallback, useState} from 'react';
 import {ConnectForm, type ConnectValues} from '@/components/ConnectForm';
 import {FileBrowser} from '@/components/FileBrowser';
 import {FilePreview} from '@/components/FilePreview';
+import {readError} from '@/lib/api';
 import type {RemoteEntry} from '@/lib/sftp';
 
 interface Listing {
   path: string;
   entries: RemoteEntry[];
-}
-
-async function readError(response: Response): Promise<string> {
-  const body = await response.json().catch(() => ({}));
-  return body.error ?? `Request failed (${response.status})`;
 }
 
 export default function Home() {

@@ -10,6 +10,7 @@ import {Divider} from '@astryxdesign/core/Divider';
 import {CodeBlock} from '@astryxdesign/core/CodeBlock';
 import {MetadataList, MetadataListItem} from '@astryxdesign/core/MetadataList';
 import type {RemoteEntry} from '@/lib/sftp';
+import {readError} from '@/lib/api';
 import {
   formatBytes,
   formatDate,
@@ -17,7 +18,6 @@ import {
   previewKindOf,
 } from '@/lib/files';
 
-/** Text files above this size are described rather than rendered. */
 const MAX_TEXT_PREVIEW = 512 * 1024;
 
 const previewImage: CSSProperties = {
@@ -56,8 +56,7 @@ export function FilePreview({file}: FilePreviewProps) {
     fetch(src, {signal: controller.signal})
       .then(async response => {
         if (!response.ok) {
-          const body = await response.json().catch(() => ({}));
-          throw new Error(body.error ?? `Request failed (${response.status})`);
+          throw new Error(await readError(response));
         }
         return response.text();
       })
