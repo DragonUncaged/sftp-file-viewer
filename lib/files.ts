@@ -1,7 +1,7 @@
 const TEXT_EXTENSIONS = new Set([
-  'c', 'cfg', 'conf', 'cpp', 'cs', 'css', 'csv', 'env', 'go', 'gradle', 'h',
-  'html', 'ini', 'java', 'js', 'json', 'jsx', 'kt', 'log', 'lua', 'md', 'mjs',
-  'php', 'pl', 'properties', 'py', 'rb', 'rs', 'scss', 'sh', 'sql', 'svg',
+  'c', 'cfg', 'cjs', 'conf', 'cpp', 'cs', 'css', 'csv', 'env', 'go', 'gradle',
+  'h', 'html', 'ini', 'java', 'js', 'json', 'jsx', 'kt', 'log', 'lua', 'md',
+  'mjs', 'php', 'pl', 'properties', 'py', 'rb', 'rs', 'scss', 'sh', 'sql',
   'swift', 'toml', 'ts', 'tsx', 'txt', 'xml', 'yaml', 'yml', 'zsh',
 ]);
 
@@ -9,7 +9,6 @@ const IMAGE_EXTENSIONS = new Set([
   'apng', 'avif', 'bmp', 'gif', 'ico', 'jpeg', 'jpg', 'png', 'svg', 'webp',
 ]);
 
-/** Maps a file extension to the language CodeBlock highlights it as. */
 const LANGUAGES: Record<string, string> = {
   cjs: 'javascript',
   jsx: 'javascript',
@@ -26,7 +25,7 @@ const LANGUAGES: Record<string, string> = {
   zsh: 'bash',
 };
 
-export function extensionOf(name: string): string {
+function extensionOf(name: string): string {
   const dot = name.lastIndexOf('.');
   return dot > 0 ? name.slice(dot + 1).toLowerCase() : '';
 }
@@ -36,7 +35,6 @@ export type PreviewKind = 'text' | 'image' | 'pdf' | 'none';
 export function previewKindOf(name: string): PreviewKind {
   const ext = extensionOf(name);
   if (ext === 'pdf') return 'pdf';
-  // SVG is in both sets; rendering beats reading the markup.
   if (IMAGE_EXTENSIONS.has(ext)) return 'image';
   if (TEXT_EXTENSIONS.has(ext)) return 'text';
   return 'none';
@@ -67,7 +65,6 @@ export function formatDate(ms: number): string {
   });
 }
 
-/** Splits an absolute posix path into cumulative breadcrumb segments. */
 export function breadcrumbsFor(dir: string): {name: string; path: string}[] {
   const parts = dir.split('/').filter(Boolean);
   const crumbs = [{name: 'Root', path: '/'}];
