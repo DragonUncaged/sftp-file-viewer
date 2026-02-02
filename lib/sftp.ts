@@ -6,10 +6,15 @@ import {SESSION_COOKIE, unseal, type SftpCredentials} from './session';
 export interface RemoteEntry {
   name: string;
   path: string;
-  type: 'file' | 'directory' | 'link';
+  type: 'file' | 'directory';
+  /** Set on symlinks. A resolved link reports its target's type, size, and date. */
+  link?: 'resolved' | 'broken';
   size: number;
   modifiedAt: number;
 }
+
+/** Keeps the client's per-call listeners under Node's 10-per-event warning. */
+const STAT_BATCH = 8;
 
 /** Collapses `..`/`.` and guarantees a single leading slash. */
 export function normalizeRemotePath(input: string | null | undefined): string {
@@ -45,26 +50,40 @@ export async function listDirectory(
   dir: string,
 ): Promise<RemoteEntry[]> {
   const target = normalizeRemotePath(dir);
-  const entries = await withSftp(creds, client => client.list(target));
 
-  return entries
-    .map(entry => ({
-      name: entry.name,
-      path: path.posix.join(target, entry.name),
-      type:
-        entry.type === 'd'
-          ? ('directory' as const)
-          : entry.type === 'l'
-            ? ('link' as const)
-            : ('file' as const),
-      size: entry.size,
-      modifiedAt: entry.modifyTime,
-    }))
-    .sort((a, b) => {
-      if (a.type === 'directory' && b.type !== 'directory') return -1;
-      if (a.type !== 'directory' && b.type === 'directory') return 1;
+  return withSftp(creds, async client => {
+    const entries = (await client.list(target)).map(
+      (item): RemoteEntry => ({
+        name: item.name,
+        path: path.posix.join(target, item.name),
+        type: item.type === 'd' ? 'directory' : 'file',
+        ...(item.type === 'l' ? {link: 'broken'} : {}),
+        size: item.size,
+        modifiedAt: item.modifyTime,
+      }),
+    );
+
+    // A link stays marked broken unless its target can be read.
+    const links = entries.filter(entry => entry.link);
+    for (let i = 0; i < links.length; i += STAT_BATCH) {
+      await Promise.all(
+        links.slice(i, i + STAT_BATCH).map(async entry => {
+          const stat = await client.stat(entry.path).catch(() => null);
+          if (stat) {
+            entry.link = 'resolved';
+            entry.type = stat.isDirectory ? 'directory' : 'file';
+            entry.size = stat.size;
+            entry.modifiedAt = stat.modifyTime;
+          }
+        }),
+      );
+    }
+
+    return entries.sort((a, b) => {
+      if (a.type !== b.type) return a.type === 'directory' ? -1 : 1;
       return a.name.localeCompare(b.name);
     });
+  });
 }
 
 export function toMessage(error: unknown): string {

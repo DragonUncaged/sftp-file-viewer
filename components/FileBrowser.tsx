@@ -30,6 +30,14 @@ const scrollable: CSSProperties = {overflowY: 'auto'};
 const listColumn: CSSProperties = {flexGrow: 1, minWidth: 0};
 const detailColumn: CSSProperties = {flexShrink: 0};
 
+function describe(entry: RemoteEntry): string {
+  if (entry.link === 'broken') return 'Broken link';
+  const details = [formatDate(entry.modifiedAt)];
+  if (entry.type === 'file') details.unshift(formatBytes(entry.size));
+  if (entry.link) details.unshift('Link');
+  return details.join(' · ');
+}
+
 interface FileBrowserProps {
   host: string;
   username: string;
@@ -152,17 +160,13 @@ export function FileBrowser({
                     <ListItem
                       key={entry.path}
                       label={entry.name}
-                      description={
-                        entry.type === 'directory'
-                          ? formatDate(entry.modifiedAt)
-                          : `${formatBytes(entry.size)} · ${formatDate(entry.modifiedAt)}`
-                      }
+                      description={describe(entry)}
                       startContent={
                         <Icon
                           icon={
                             entry.type === 'directory'
                               ? FolderIcon
-                              : entry.type === 'link'
+                              : entry.link
                                 ? LinkIcon
                                 : DocumentIcon
                           }

@@ -13,6 +13,8 @@ the SFTP connection with a UI that renders the results.
 - Connect with a password or a private key (ed25519 recommended)
 - Browse directories with breadcrumb navigation, a parent button, and refresh
 - Directories sort first, then alphabetically
+- Symlinks follow their targets, so a linked folder opens like any other;
+  broken links are flagged
 - Inline previews for text (syntax-highlighted), images, and PDFs
 - Download any file
 - Credentials are encrypted into an httpOnly session cookie, never held server-side
@@ -129,8 +131,6 @@ lib/
 - **512KB text previews.** Larger text files must be downloaded to read.
 - **~4KB of credentials.** They have to fit in a cookie, so large RSA keys are
   rejected. Use an ed25519 key.
-- **Symlinks are listed but not resolved.** They show with a link icon and are
-  fetched as-is.
 
 ## Development
 

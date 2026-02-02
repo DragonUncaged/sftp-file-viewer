@@ -36,7 +36,8 @@ interface FilePreviewProps {
 }
 
 export function FilePreview({file}: FilePreviewProps) {
-  const kind = previewKindOf(file.name);
+  const isBroken = file.link === 'broken';
+  const kind = isBroken ? 'none' : previewKindOf(file.name);
   const src = `/api/sftp/file?path=${encodeURIComponent(file.path)}`;
 
   // Callers remount per file (keyed on path), so initial state is per-file.
@@ -80,7 +81,9 @@ export function FilePreview({file}: FilePreviewProps) {
       <VStack gap={1}>
         <Text type="label">{file.name}</Text>
         <Text type="supporting">
-          {formatBytes(file.size)} · {formatDate(file.modifiedAt)}
+          {isBroken
+            ? 'Broken link — its target is missing or unreadable.'
+            : `${formatBytes(file.size)} · ${formatDate(file.modifiedAt)}`}
         </Text>
       </VStack>
 
@@ -89,6 +92,7 @@ export function FilePreview({file}: FilePreviewProps) {
           label="Download"
           variant="primary"
           size="sm"
+          isDisabled={isBroken}
           onClick={() => {
             window.location.href = `${src}&download=1`;
           }}
@@ -97,6 +101,7 @@ export function FilePreview({file}: FilePreviewProps) {
           label="Open"
           variant="secondary"
           size="sm"
+          isDisabled={isBroken}
           onClick={() => window.open(src, '_blank', 'noopener')}
         />
       </HStack>
