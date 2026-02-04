@@ -81,3 +81,16 @@ export function parentOf(dir: string): string {
   const parent = dir.slice(0, dir.lastIndexOf('/'));
   return parent === '' ? '/' : parent;
 }
+
+/** Pairs an ASCII fallback with the exact name, per RFC 6266. */
+export function contentDisposition(
+  kind: 'inline' | 'attachment',
+  name: string,
+): string {
+  const fallback = name.replace(/[^\x20-\x7e]|["\\]/g, '_');
+  const exact = encodeURIComponent(name).replace(
+    /['()*]/g,
+    char => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+  return `${kind}; filename="${fallback}"; filename*=UTF-8''${exact}`;
+}

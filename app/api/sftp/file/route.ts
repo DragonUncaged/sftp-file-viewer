@@ -1,5 +1,6 @@
 import path from 'node:path';
 import {NextResponse} from 'next/server';
+import {contentDisposition} from '@/lib/files';
 import {
   normalizeRemotePath,
   readSession,
@@ -79,7 +80,7 @@ export async function GET(request: Request) {
       headers: {
         'Content-Type': type,
         'Content-Length': String(data.length),
-        'Content-Disposition': `${disposition}; filename="${encodeURIComponent(name)}"`,
+        'Content-Disposition': contentDisposition(disposition, name),
         // Stop the browser from MIME-sniffing text into executable HTML.
         'X-Content-Type-Options': 'nosniff',
       },
