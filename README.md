@@ -16,7 +16,7 @@ the SFTP connection with a UI that renders the results.
 - Symlinks follow their targets, so a linked folder opens like any other;
   broken links are flagged
 - Inline previews for text (syntax-highlighted), images, and PDFs
-- Download any file
+- Download any file, streamed straight from the server with no size cap
 - Credentials are encrypted into an httpOnly session cookie, never held server-side
 
 The app is **read-only**. Upload, rename, and delete are not implemented.
@@ -103,7 +103,8 @@ Other measures already in place:
 Serverless functions are stateless, so connections cannot be pooled between
 requests. Every request opens an SFTP connection, does its work, and closes it —
 a fresh handshake each time, in exchange for working on Vercel without a
-long-lived server. Credentials travel in an AES-256-GCM encrypted cookie rather
+long-lived server. A file response keeps its connection open until the last
+byte is sent or the browser cancels. Credentials travel in an AES-256-GCM encrypted cookie rather
 than living in server memory.
 
 ### Project layout
@@ -125,9 +126,9 @@ lib/
 
 ### Known limits
 
-- **25MB per file.** A serverless function buffers the whole file in memory, so
-  larger files are refused for both preview and download. Streaming the response
-  would lift this.
+- **25MB previews.** Larger files are not rendered inline. Downloads are
+  streamed rather than buffered, so their size is bounded only by how long the
+  platform lets a function run.
 - **512KB text previews.** Larger text files must be downloaded to read.
 - **~4KB of credentials.** They have to fit in a cookie, so large RSA keys are
   rejected. Use an ed25519 key.

@@ -1,6 +1,9 @@
+import {once} from 'node:events';
 import path from 'node:path';
+import {finished, type Readable} from 'node:stream';
 import SftpClient from 'ssh2-sftp-client';
 import {cookies} from 'next/headers';
+import {formatBytes} from './files';
 import {SESSION_COOKIE, unseal, type SftpCredentials} from './session';
 
 export interface RemoteEntry {
@@ -12,6 +15,8 @@ export interface RemoteEntry {
   size: number;
   modifiedAt: number;
 }
+
+const READY_TIMEOUT_MS = 15000;
 
 /** Keeps the client's per-call listeners under Node's 10-per-event warning. */
 const STAT_BATCH = 8;
@@ -38,10 +43,67 @@ export async function withSftp<T>(
 ): Promise<T> {
   const client = new SftpClient();
   try {
-    await client.connect({...creds, readyTimeout: 15000});
+    await client.connect({...creds, readyTimeout: READY_TIMEOUT_MS});
     return await fn(client);
   } finally {
     await client.end().catch(() => {});
+  }
+}
+
+/**
+ * Readable.toWeb enqueues chunks as they arrive, and ssh2 keeps delivering
+ * in-flight reads after a cancel, which throws on the closed controller.
+ * Pulling through the iterator never enqueues once the reader has gone.
+ */
+function toWebStream(source: Readable): ReadableStream<Uint8Array> {
+  const chunks = source[Symbol.asyncIterator]();
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      const {done, value} = await chunks.next();
+      if (done) {
+        controller.close();
+      } else {
+        controller.enqueue(value);
+      }
+    },
+    async cancel() {
+      await chunks.return?.();
+    },
+  });
+}
+
+/**
+ * Opens a remote file as a stream. The connection outlives this call and is
+ * closed once the stream ends, fails, or is cancelled by its reader.
+ */
+export async function openFile(
+  creds: SftpCredentials,
+  file: string,
+  maxBytes = Infinity,
+): Promise<{size: number; body: ReadableStream<Uint8Array>}> {
+  const client = new SftpClient();
+  const close = () => void client.end().catch(() => {});
+  try {
+    await client.connect({...creds, readyTimeout: READY_TIMEOUT_MS});
+    const stat = await client.stat(file);
+    if (stat.isDirectory) {
+      throw new Error('Path is a directory');
+    }
+    if (stat.size > maxBytes) {
+      throw new Error(
+        `File is ${formatBytes(stat.size)}; previews stop at ${formatBytes(maxBytes)}. Download it instead.`,
+      );
+    }
+
+    const source = client.createReadStream(file);
+    // ssh2 skips the 'close' event when a stream fails, so wait on finished().
+    finished(source, close);
+    // Waiting for the handle surfaces permission errors before any headers go out.
+    await once(source, 'open');
+    return {size: stat.size, body: toWebStream(source)};
+  } catch (error) {
+    close();
+    throw error;
   }
 }
 

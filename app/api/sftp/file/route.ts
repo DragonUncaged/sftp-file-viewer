@@ -3,13 +3,13 @@ import {NextResponse} from 'next/server';
 import {contentDisposition} from '@/lib/files';
 import {
   normalizeRemotePath,
+  openFile,
   readSession,
   toMessage,
-  withSftp,
 } from '@/lib/sftp';
 
-/** Guards against buffering a huge file into a serverless function's memory. */
-const MAX_BYTES = 25 * 1024 * 1024;
+/** Downloads stream without a cap; this only stops accidental giant previews. */
+const MAX_PREVIEW_BYTES = 25 * 1024 * 1024;
 
 const CONTENT_TYPES: Record<string, string> = {
   '.css': 'text/css',
@@ -56,18 +56,11 @@ export async function GET(request: Request) {
   const isDownload = params.get('download') === '1';
 
   try {
-    const data = await withSftp(creds, async client => {
-      const stat = await client.stat(target);
-      if (stat.isDirectory) {
-        throw new Error('Path is a directory');
-      }
-      if (stat.size > MAX_BYTES) {
-        throw new Error(
-          `File is ${Math.round(stat.size / 1024 / 1024)}MB; the ${MAX_BYTES / 1024 / 1024}MB limit applies to both preview and download.`,
-        );
-      }
-      return (await client.get(target)) as Buffer;
-    });
+    const {size, body} = await openFile(
+      creds,
+      target,
+      isDownload ? Infinity : MAX_PREVIEW_BYTES,
+    );
 
     const name = path.posix.basename(target);
     const type =
@@ -76,10 +69,10 @@ export async function GET(request: Request) {
     const disposition =
       isDownload || ACTIVE_TYPES.has(type) ? 'attachment' : 'inline';
 
-    return new NextResponse(new Uint8Array(data), {
+    return new Response(body, {
       headers: {
         'Content-Type': type,
-        'Content-Length': String(data.length),
+        'Content-Length': String(size),
         'Content-Disposition': contentDisposition(disposition, name),
         // Stop the browser from MIME-sniffing text into executable HTML.
         'X-Content-Type-Options': 'nosniff',
