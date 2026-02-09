@@ -3,6 +3,7 @@ import path from 'node:path';
 import {finished, type Readable} from 'node:stream';
 import SftpClient from 'ssh2-sftp-client';
 import {cookies} from 'next/headers';
+import {isHostAllowed} from './allowlist';
 import {formatBytes} from './files';
 import {SESSION_COOKIE, unseal, type SftpCredentials} from './session';
 
@@ -28,9 +29,11 @@ export function normalizeRemotePath(input: string | null | undefined): string {
   return resolved.length > 1 ? resolved.replace(/\/+$/, '') : '/';
 }
 
+/** A session for a host that has since left the allowlist reads as signed out. */
 export async function readSession(): Promise<SftpCredentials | null> {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
-  return token ? unseal(token) : null;
+  const creds = token ? unseal(token) : null;
+  return creds && isHostAllowed(creds.host) ? creds : null;
 }
 
 /**

@@ -80,6 +80,18 @@ no login, so on a public deployment anyone who can reach it can drive it. Gate
 it with your own auth (Vercel password protection, an access proxy, or a
 middleware check) unless it is running locally or on a private network.
 
+To stop the deployment being pointed at arbitrary machines, set
+`SFTP_ALLOWED_HOSTS` to the servers it should reach:
+
+```bash
+SFTP_ALLOWED_HOSTS=sftp.example.com,*.internal.example.com
+```
+
+Entries are exact hostnames or `*.` suffixes, matched against the host exactly
+as it is typed, so an allowed name cannot be swapped for an IP address.
+Connections to anything else are refused with a 403, and an existing session
+for a host that is later removed stops working.
+
 Other measures already in place:
 
 - Credentials are encrypted with AES-256-GCM into an httpOnly, SameSite=Strict

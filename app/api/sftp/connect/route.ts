@@ -1,4 +1,5 @@
 import {NextResponse} from 'next/server';
+import {isHostAllowed} from '@/lib/allowlist';
 import {SESSION_COOKIE, seal, type SftpCredentials} from '@/lib/session';
 import {listDirectory, normalizeRemotePath, toMessage} from '@/lib/sftp';
 
@@ -25,6 +26,12 @@ export async function POST(request: Request) {
   }
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
     return NextResponse.json({error: 'Port must be 1-65535'}, {status: 400});
+  }
+  if (!isHostAllowed(host)) {
+    return NextResponse.json(
+      {error: `This deployment does not allow connections to ${host}`},
+      {status: 403},
+    );
   }
   if (!password && !privateKey) {
     return NextResponse.json(
