@@ -61,7 +61,9 @@ testing. Connect to host `test.rebex.net`, port `22`, username `demo`, password
 ## Deploying to Vercel
 
 1. Push this repo to GitHub and import it in Vercel.
-2. Add `SFTP_SESSION_SECRET` as an environment variable.
+2. Add `SFTP_SESSION_SECRET` as an environment variable, plus `BASIC_AUTH` and
+   `SFTP_ALLOWED_HOSTS` if the URL will be reachable by anyone but you (see
+   [Security](#security)).
 3. Deploy.
 
 No other configuration is needed. The SFTP routes run on the default Node.js
@@ -75,10 +77,20 @@ runtime, which `ssh2` needs to open TCP sockets, and `ssh2` is listed in
 `POST /api/sftp/connect` opens a TCP connection to whatever `host` and `port`
 the caller supplies — that is what an SFTP client does, but on an open URL it
 also makes the deployment a proxy that anyone can point at arbitrary hosts,
-including machines on your internal network (an SSRF risk). The app itself has
-no login, so on a public deployment anyone who can reach it can drive it. Gate
-it with your own auth (Vercel password protection, an access proxy, or a
-middleware check) unless it is running locally or on a private network.
+including machines on your internal network (an SSRF risk). Out of the box the
+app has no login, so on a public deployment anyone who can reach it can drive
+it.
+
+The quickest gate is the built-in one. Set `BASIC_AUTH` and every page and API
+route asks for those credentials before doing anything:
+
+```bash
+BASIC_AUTH=someuser:a-long-random-password
+```
+
+Basic auth sends the password with every request, so only use it over HTTPS.
+For per-user accounts or SSO, put the app behind Vercel deployment protection
+or an access proxy instead.
 
 To stop the deployment being pointed at arbitrary machines, set
 `SFTP_ALLOWED_HOSTS` to the servers it should reach:
@@ -126,12 +138,15 @@ app/
   api/sftp/       Connect, list, file, and disconnect routes
   layout.tsx      Astryx CSS imports and theme provider
   page.tsx        Connect form vs. browser, and the fetch orchestration
+proxy.ts          Optional Basic auth gate in front of every route
 components/
   ConnectForm     Host, credentials, and start directory
   FileBrowser     Toolbar, breadcrumbs, directory list, detail panel
   FilePreview     Text, image, and PDF rendering plus download actions
 lib/
   session.ts      Seals and unseals credentials with AES-256-GCM
+  allowlist.ts    Host allowlist check
+  basic-auth.ts   Constant-time Basic credential check
   sftp.ts         Connection helper, directory listing, path normalization
   files.ts        Extension, size, and date formatting helpers
 ```
