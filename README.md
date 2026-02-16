@@ -13,6 +13,7 @@ the SFTP connection with a UI that renders the results.
 - Connect with a password or a private key (ed25519 recommended)
 - Browse directories with breadcrumb navigation, a parent button, and refresh
 - Directories sort first, then alphabetically
+- Filter the current folder by name, and hide or show dotfiles
 - Symlinks follow their targets, so a linked folder opens like any other;
   broken links are flagged
 - Inline previews for text (syntax-highlighted), images, and PDFs
@@ -141,7 +142,7 @@ app/
 proxy.ts          Optional Basic auth gate in front of every route
 components/
   ConnectForm     Host, credentials, and start directory
-  FileBrowser     Toolbar, breadcrumbs, directory list, detail panel
+  FileBrowser     Toolbar, breadcrumbs, filter, directory list, detail panel
   FilePreview     Text, image, and PDF rendering plus download actions
 lib/
   session.ts      Seals and unseals credentials with AES-256-GCM
