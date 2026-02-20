@@ -24,7 +24,7 @@ The app is **read-only**. Upload, rename, and delete are not implemented.
 
 ## Requirements
 
-- Node.js 20 or newer
+- Node.js 22.12 or newer
 - An SFTP server to connect to
 
 ## Getting started
@@ -150,6 +150,8 @@ lib/
   basic-auth.ts   Constant-time Basic credential check
   sftp.ts         Connection helper, directory listing, path normalization
   files.ts        Extension, size, and date formatting helpers
+test/
+  sftp-server.ts  In-process SFTP server the integration tests connect to
 ```
 
 ### Known limits
@@ -168,7 +170,12 @@ npm run dev        # start the dev server
 npm run build      # production build
 npm run lint       # eslint
 npm run typecheck  # tsc --noEmit
+npm test           # vitest
 ```
+
+Tests sit next to the code as `lib/*.test.ts`. The SFTP tests start a real
+server in-process on a random local port, so they exercise listing, symlinks,
+and streaming end to end without any network access.
 
 The UI is built with Astryx components rather than hand-written CSS.
 Layout comes from `VStack`/`HStack`/`Section` instead of `<div>`,
