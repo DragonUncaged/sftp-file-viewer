@@ -173,6 +173,9 @@ npm run typecheck  # tsc --noEmit
 npm test           # vitest
 ```
 
+Every push and pull request runs lint, typecheck, tests, and a production
+build in GitHub Actions (`.github/workflows/ci.yml`).
+
 Tests sit next to the code as `lib/*.test.ts`. The SFTP tests start a real
 server in-process on a random local port, so they exercise listing, symlinks,
 and streaming end to end without any network access.
