@@ -5,6 +5,11 @@ server. Built with Next.js (App Router) and the
 [Astryx](https://github.com/facebook/astryx) design system, and deployable to
 Vercel as-is.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/browser-dark.png">
+  <img src="docs/browser-light.png" alt="A remote folder listed on the left, with a shell script open in the preview panel on the right" width="100%">
+</picture>
+
 Browsers cannot speak SFTP directly, so the app pairs a thin API layer that holds
 the SFTP connection with a UI that renders the results.
 
@@ -47,6 +52,11 @@ npm run dev
 ```
 
 Open http://localhost:3000 and fill in your connection details.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/connect-dark.png">
+  <img src="docs/connect-light.png" alt="The connection form, with fields for host, port, username, password or private key, and start directory" width="480">
+</picture>
 
 `SFTP_SESSION_SECRET` encrypts the credentials stored in the session cookie. It
 is **required in production** — the app throws on startup without it rather than
@@ -152,6 +162,7 @@ lib/
   files.ts        Extension, size, and date formatting helpers
 test/
   sftp-server.ts  In-process SFTP server the integration tests connect to
+docs/             Screenshots used in this README
 ```
 
 ### Known limits
